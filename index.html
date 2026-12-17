@@ -33,6 +33,7 @@
   .carte::before { left:7px; } .carte::after { right:7px; }
   #accueil { max-width:420px; margin:7vh auto; display:flex; flex-direction:column; gap:14px; padding:30px; }
   #accueil h1 { color:var(--sang); text-shadow:none; text-align:center; }
+  #effacer { align-self:center; font-size:.7rem; padding:4px 10px; }
   #accueil .devise { margin:0; text-align:center; font-style:italic; color:var(--encre-douce); }
   #accueil label { display:flex; flex-direction:column; gap:4px; }
   #accueil label.case { flex-direction:row; align-items:center; gap:8px; }
@@ -91,6 +92,12 @@
   #depot { margin-top:12px; padding:14px; text-align:center; border:2px dashed #8a6a38; border-radius:8px; font-style:italic; }
   #scene.survol { box-shadow:0 0 0 3px #ffe3a0, 0 0 40px #ffb300; }
   #galerie { display:flex; flex-wrap:wrap; gap:14px; justify-content:center; margin-top:14px; }
+  .apparence { margin-top:14px; }
+  .apparence summary { cursor:pointer; font:600 .8rem var(--titre); text-transform:uppercase; }
+  .choix { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:10px; }
+  .choix button { width:38px; height:38px; padding:0; border-radius:50%; font-size:1.15rem; }
+  .choix svg { display:block; width:24px; height:24px; margin:auto; color:#fff; }
+  .choix button[aria-pressed=true] { border:3px solid #fff; box-shadow:0 0 12px 3px var(--or-clair); }
   #galerie:empty { display:none; }
   #replier { display:block; margin:0 auto 10px; font-size:.75rem; padding:4px 12px; }
   #scene.replie > :not(h2, #replier) { display:none; }
@@ -125,6 +132,8 @@
     <button class="principal" id="entrer">Rejoindre l'aventure</button>
     <button type="button" id="solo">Jouer en solo (sans salle)</button>
     <p class="message" id="messageAccueil" role="status"></p>
+    <button type="button" id="effacer">Effacer les données enregistrées</button>
+    <small class="aide">Icônes : <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0)</small>
   </form>
 
   <div id="app" hidden>
@@ -175,6 +184,7 @@
           <label>Bonus ponctuel <input type="number" id="ponctuel" value="0" min="-99" max="99"></label>
           <button type="button" class="principal" id="lancer">🎲 Lancer le dé</button>
         </div>
+        <details class="apparence"><summary>🎨 Apparence de mon dé</summary><div id="choixDe"></div></details>
       </section>
 
       <aside class="carte" id="panneauMJ" hidden>
@@ -190,6 +200,7 @@
           <button type="button" class="principal" id="lancerMJ">Lancer</button>
         </div>
         <p><label><input type="checkbox" id="montrer"> Montrer ce jet aux joueurs</label></p>
+        <details class="apparence"><summary>🎨 Apparence du dé du Maître</summary><div id="choixDeMJ"></div></details>
       </aside>
     </div>
 
@@ -269,9 +280,45 @@ function orientation(num) {
   return q;
 }
 
+// Couleurs et emblèmes proposés : ajoutez les vôtres à la fin de ces listes.
+const COULEURS = {
+  saphir:     { nom:"Saphir",     t:222, s:72, l:0 },
+  rubis:      { nom:"Rubis",      t:356, s:72, l:0 },
+  emeraude:   { nom:"Émeraude",   t:145, s:65, l:-3 },
+  amethyste:  { nom:"Améthyste",  t:272, s:62, l:2 },
+  ambre:      { nom:"Ambre",      t:32,  s:85, l:3 },
+  turquoise:  { nom:"Turquoise",  t:185, s:72, l:-2 },
+  rose:       { nom:"Rose",       t:325, s:68, l:6 },
+  obsidienne: { nom:"Obsidienne", t:250, s:8,  l:-6 },
+  ivoire:     { nom:"Ivoire",     t:42,  s:45, l:44, chiffre:"#2a170d" }
+};
+// Icônes de game-icons.net (auteurs : Lorc, Delapouite et contributeurs), licence CC BY 3.0.
+const ICONES = {
+  crane: { nom:"Crâne", d:"M255.997 16.004c-120 0-239.997 60-239.997 149.998C16 226.002 61 256 61 316c0 45-15 45-15 75c0 14.998 48.01 32.002 89.998 44.998v60h239.997v-60s90.567-27.957 90-45c-.933-27.947-15-30-15-74.998c0-30 45.642-91.42 44.998-149.998c0-90-119.998-149.998-239.996-149.998m-90 179.997c33.137 0 60 26.864 60 60s-26.863 60-60 60C132.863 316 106 289.136 106 256s26.862-60 59.998-60zm179.998 0c33.136 0 60 26.864 60 60s-26.864 60-60 60s-60-26.864-60-60s26.864-60 60-60m-89.998 105c15 0 45 60 45 75c0 29.998 0 29.998-15 29.998h-60c-15 0-15 0-15-30c0-15 30-74.998 45-74.998" },
+  os: { nom:"Tête de mort", d:"M425.344 22.22c-9.027.085-18.7 5.826-24.344 19.405c-11.143 26.803-31.93 59.156-58.563 93.47a141.2 141.2 0 0 1 27.5 30.31c35.1-26.57 68.882-46.81 98.125-56.75c44.6-15.16 12.02-69.72-35.343-35.343c26.91-27.842 11.107-51.27-7.376-51.093zm-341.22.03c-18.5.378-37.604 23.962-16.343 49.875C31.523 38.635-.802 85.48 37.095 102.813c28.085 12.844 62.54 35.66 99.062 64.343c8.125-12.5 18.207-23.61 29.78-32.937c-26.782-35.743-48.44-69.835-61.78-98.47c-4.515-9.69-12.22-13.66-20.03-13.5zm169.5 99.688c-67.104 0-121.31 54.21-121.31 121.312c0 44.676 24.04 83.613 59.905 104.656v56.406h18.718v-47.468a120 120 0 0 0 16.093 4.78v42.688h18.69v-40.03a124 124 0 0 0 15.749 0v40.03h18.686v-42.687a121 121 0 0 0 16.094-4.78v47.467h18.688V347.97c35.92-21.03 60-60.003 60-104.72c0-67.105-54.208-121.313-121.313-121.313zm-66.874 88.218c19.88 0 36 16.12 36 36s-16.12 36-36 36s-36-16.12-36-36s16.12-36 36-36m133.563 0c19.878 0 36 16.12 36 36s-16.122 36-36 36c-19.88 0-36-16.12-36-36s16.12-36 36-36m-66.72 52.344l29.938 48.188h-59.874l29.938-48.188zm-107.28 70.563c-40.263 32.472-78.546 58.41-109.22 72.437c-37.896 17.334-5.57 64.146 30.688 30.656c-30.237 36.854 21.167 69.05 36.376 36.406c15.072-32.352 40.727-71.7 72.438-112.5a141 141 0 0 1-30.28-27zm213.156 1.718a141 141 0 0 1-27.908 24.69c31.846 39.39 56.82 76.862 69.438 107.217c17.203 41.383 71.774 9.722 31.72-31.718c47.363 34.376 79.94-20.185 35.342-35.345c-32.146-10.926-69.758-34.3-108.593-64.844z" },
+  dragon: { nom:"Dragon", d:"M188.8 20.38c-5.3 26.85 4.6 55.74 34.1 86.52c11.2-7.29 31.6-10.94 50-8.16c-46-22.31-66.5-47.13-84.1-78.36M29.19 26.62C43.56 73.08 81.09 128.8 129.6 168.3C93.51 166 49.93 153.1 18.76 143c24.96 35.2 64.17 52.9 103.34 66.3C97.13 227 66.99 245 18.66 248c54.64 19.2 107.54 8.9 131.34.7c-17.9 34.9-100.72 66.2-122.31 77c53.26 4.2 121.71-11 167.01-32.9c10 24.6-1.6 53.2-10.1 77.8c-1.9 4.5-3.8 8.9-5.7 13.3c5.1-3.5 10.1-7 14.9-10.6c23.6-16.2 47.8-31.9 59.5-58.8c26.1 31.2 62.7 62.1 107 85.4c17.4 22.1 28.3 49 34.2 73.8c8.3-19.1 13.8-40.2 9.7-60.3c24.5-3.6 35.6-29.7 35.5-54.4c-12.6 6.2-15.1 6.3-31.2 8.2c0-10.1.6-12.5-3-28.7c-10.3 8.4-21 11.2-30.8 11.8c2.1-7.6 3-19.5 3.7-27.3c-13 7.1-19.2 9.7-30.1 10.8c-.4-10.9-.1-20-4.1-30.4c-29.6 19-48.6 1.5-68-21.3c19.8-17 96.4-21.8 95.1 7.1c14-7.3 18.8-11.2 23.6-15.9c9.1 8.5 13.4 20.9 15.1 31.4c9.3-9.4 10.3-10.5 17.1-23.8c5.7 10.1 8.8 17 10.7 30.6c8.5-6.2 15.4-13.1 19.8-21.4c7.5 15.5 8.3 16 12.4 33c17.8-13.1 21.8-31.2 22.8-47.6c2-33-.3-108.2-31-142.9c1.7 36.3-13.1 70-33.8 80.7c-12.6 4.9-96.5-74.6-137.6-93.3c-23.5-10.2-48.1 7.1-67.8 9.3C147 106.2 83.57 70.94 29.19 26.62M296.1 152.8c13.3 20.9 32.2 36.9 60.1 55c-19.4 2.9-65.8-6.7-77.7-24c-5.5-7.9 7.1-21.3 17.6-31M180.6 319.1c-14.4 6.2-29.2 10.9-43.8 14.3c-2.4 3.6-4.6 7.1-6.7 10.5c14.8 5.3 31.5 7 44.1 2.8c3.3-9.8 5.5-19.3 6.4-27.6m-68 19.1l-10.2 1.5c-31.81 36.6-61.9 103.2-48.24 151.9h36.13c-11.12-37.7-16.53-87.1 22.31-153.4m8.5 21.5c-5.9 11.4-10.4 22.1-13.8 32.1c12.9 6.7 29.1 8.9 44.8 8.2c4.6-10.5 9.8-21.8 14.6-33.3c-15.4 1.8-31.4-1.4-45.6-7m111.4 6.6c-12 10.5-25.2 20.3-38.9 29.6c7 34 33.4 63.4 73.9 95.7h83.3c-57.2-31.8-94.6-73.3-118.3-125.3m-130 43.2c-2.5 11.8-3.3 22.7-3 32.9c37.3 14.2 62.5 13.5 97.5 4.1c-7.2-10.3-13-21-16.9-32.3c-32.7 9.4-55.4 5.7-77.6-4.7m106.6 52.4c-38.1 10.9-68.8 13.2-107.5.3c1.8 10.4 4.5 20.1 7.5 29.4h130.1c-11.3-9.8-21.4-19.6-30.1-29.7" },
+  loup: { nom:"Loup", d:"M179.3 38.94C154.7 77.7 142.7 139.7 168.4 185.9l-16.3 9.2c-6.7-11.9-11.2-24.4-13.9-37.2c-34.5-6.3-69.42-7.5-104.98-2.1c34.07 10.1 52.77 23.7 76.68 46.7c-26.82 9.7-60.25 30.2-92.93 70.2c35.47-8.8 64.83-11.5 89.43-6.3c-36.94 22.5-64.06 56.1-88.34 114.1c35.9-17.2 64.89-18.8 102.94-18.8c-23.07 32.7-35.27 77.2-36.31 112.8c24.51-26 57.61-60.2 87.21-79c3 29.9 15 58.3 35.9 85.3c-.2-43.9 10.3-88.3 31.6-133.4c-18.8 9-32.4 18.1-49.9 29.3c6.2-27.9 12.4-55.8 18.7-83.7c-23.3 2.4-39 10-60.5 18.5c16.3-33.1 32.7-66.1 49.1-99.2l16.8 8.3l-28.4 57.4c18.4-4.4 28.7-4.1 45.7-1.3c-4.5 20.4-9 40.7-13.6 61c65.3-36.2 148.3-45.9 226.7-50c7.6-12.9 13.8-24.2 18.8-34.8l-6.3-24.4l-24.4 30.8l-7.8-27.5l-22.5 29.2l-7.5-26.1l-23.9 31.5l-7.7-28.2l-23.8 31.4l1.2-41.1l22.6-42.7l7.6 28.3l23.9-31.5l7.6 28.2l23.5-30l6.5 26.9l24.5-30.8l7.8 27.5l24.6-32c2.3-10.8 4.6-22.4 7.4-35.7c-55.5-3.7-106.3 4.8-154 9.8c-38-20.8-80.8-26.8-121.9-18.5c-13.6-29.69-27.2-59.38-40.9-89.06M325.5 158.3c-4.5 14.2-13 18.3-24.7 20.6c-16.1-4.4-28.3-15.5-34.4-30.2c20.4-3.8 42.4 3.4 59.1 9.6" },
+  corbeau: { nom:"Corbeau", d:"M343.313 22.22c-57.33 0-61.26 36.153-91.125 54.874C154.782 42.52 133.115 221.496 169.844 330c-15.396 31.924-30.736 75.9-43.813 134.906c56.828 30.66 119.124 38.655 182.22 9.906c-6.2-37.715-14.18-68.858-21.97-95.375c25.025-12.63 59.594-14.573 86.5 14.407c.24-28.626-19.022-40.956-40.53-42.25l-22.03-47.313c42.606-45.056 74.38-100.18 57.905-157.06c-10.303-38.45 58.203-62.225 122.344-53.75c-24.523-21.164-55.99-30.482-85.845-33.876c-8.843-21.763-32.616-37.375-61.313-37.375zm10.968 21.936c9.808 0 17.783 7.944 17.783 17.75s-7.974 17.75-17.782 17.75s-17.75-7.943-17.75-17.75c0-9.806 7.945-17.75 17.75-17.75zm-58.092 274.25l16.28 34.938c-11.62 2.698-22.325 8.217-29.312 15.687c-3.298-10.84-6.498-20.903-9.47-30.28a500 500 0 0 0 22.502-20.344z" },
+  chouette: { nom:"Chouette", d:"m70.574 17.27l-4.87 18.044c24.228 6.543 46.02 15.573 65.478 26.704c-21.276 15.76-35.307 42.705-35.307 73.314c0 13.593 2.77 26.463 7.707 37.955c-21.82 20.365-35.004 49.398-35.004 87.504c0 70.68 42.857 131.724 104.85 161.005l-30.71 70.36h20.376l27.594-63.216c3.01 1.077 6.05 2.09 9.13 3.02c3.56 2.76 7.186 5.25 10.868 7.487l-13.03 52.71h19.28l10.945-44.32c6.856 2.546 13.842 4.224 20.9 5.007v39.312h18.69V452.8c7.872-.906 15.65-2.936 23.255-6.056l11.212 45.412h19.25l-13.44-54.418c3.4-2.222 6.75-4.66 10.036-7.343a193 193 0 0 0 9.537-3.456l28.46 65.216h20.376l-31.8-72.863c59.226-30.165 99.74-89.782 99.74-158.502c0-37.114-12.51-65.62-33.32-85.897c5.383-11.896 8.435-25.327 8.435-39.56c0-30.5-13.928-57.36-35.073-73.144c19.638-11.334 41.452-20.41 65.396-26.876l-4.87-18.043c-26.26 7.092-50.213 17.245-71.75 30c-34.084-18.84-77.19-28.164-120.214-28.114c-40.908.048-81.73 8.575-114.655 25.448c-20.227-11.394-42.7-20.644-67.47-27.333zm182.133 21.4c36.446-.044 72.955 6.705 102.084 20.348c-45.112 31.892-77.918 76.2-97.15 127.79C238.314 134.672 205 88.95 157.073 56.388c27.807-11.744 61.69-17.68 95.635-17.722zm-83.605 68.373c19.4 0 35.33 15.923 35.33 35.32c0 19.4-15.93 35.324-35.33 35.324S133.77 161.76 133.77 142.36c0-19.398 15.932-35.32 35.332-35.32zm179.44 0c19.4 0 35.33 15.923 35.33 35.32c0 19.4-15.93 35.324-35.33 35.324c-19.402 0-35.333-15.923-35.333-35.323c0-19.398 15.93-35.32 35.33-35.32zm-110.378 80.69c4.052 10.347 7.523 21 10.424 31.913l9.03 33.964l9.03-33.964a289 289 0 0 1 10.405-31.72c14.39 21.47 37.346 35.386 63.236 35.386c14.44 0 27.964-4.346 39.608-11.896c-4.003 70.85-18.94 124.726-39.34 161.416c-23.964 43.104-54.35 62.274-83.537 61.836c-29.184-.438-59.806-20.672-83.803-64.074c-20.432-36.954-35.36-90.513-39.354-160.03C145.8 218.65 159.81 223.31 174.8 223.31c25.967 0 48.984-14 63.364-35.58zm-125.266 2.147c.433.61.864 1.22 1.31 1.816c2.165 81.335 18.39 144.056 42.653 187.942a209 209 0 0 0 11.538 18.55c-48.72-28.262-81.132-79.294-81.132-137.394c0-32.026 9.226-54.484 25.632-70.913zm288.282 1.428c15.53 16.296 24.226 38.38 24.226 69.486c0 56.37-30.516 106.083-76.828 134.804a206 206 0 0 0 8.315-13.682c24.163-43.46 40.328-106.15 42.628-188.473c.56-.707 1.122-1.41 1.66-2.135zM163.684 250.36c-3.753 6.263-6.096 14.53-6.096 23.24c0 20.065 12.095 35.915 26.82 35.915c12.53 0 23.354-11.585 26.21-27.465c-4.692 4.098-10.472 6.34-16.456 6.34c-15.98 0-29.423-16.616-30.478-38.03m185.912 2.477c-1.056 21.413-14.496 38.03-30.477 38.03c-5.985 0-11.763-2.242-16.458-6.34c2.858 15.88 13.68 27.466 26.21 27.466c14.726 0 26.21-15.85 26.21-35.916c0-8.71-1.732-16.977-5.484-23.24zm-68.73 28.97c-3.51 13.094-14.307 23.18-24.53 23.18c-9.984 0-20.61-10.057-23.943-22.507c-.813 3.397-1.752 7.03-1.752 10.796c0 19.225 11.59 34.41 25.698 34.41s25.697-15.185 25.697-34.41c0-3.986-.26-7.9-1.168-11.47zm35.04 66.706c-3.435 16.552-14.208 29.013-27.45 29.013c-8.24 0-15.752-4.6-21.024-12.146c.738 18.326 12.065 33.062 25.697 33.062c14.107 0 25.696-15.862 25.696-35.086c0-5.407-1.303-10.277-2.92-14.844zM200.27 349.86c-1.294 4.168-1.752 8.69-1.752 13.497c0 19.224 11.59 35.085 25.697 35.085c13.633 0 24.375-14.737 25.113-33.063c-5.272 7.545-12.784 12.146-21.025 12.146c-12.916 0-24.314-11.735-28.032-27.666z" },
+  araignee: { nom:"Araignée", d:"M255.9 20.45c-54.1 0-98 93.45-98 146.85c0 31 14.9 58.6 37.9 76.3c5.9-6.9 12.2-12.9 19-17.7c13.7-7.9 27.8-13.9 41.1-14.1c14.4 0 28.4 5 41.2 14.1c6.7 4.8 13.1 10.8 19 17.7c23-17.7 37.8-45.3 37.8-76.3c0-53.4-43.9-146.85-98-146.85m236.9 14.27L419.3 208.1L329.2 262c3.2 5.2 6 10.6 8.6 16.2l96.1-57.4l58.9-139.03zm-473.72 0v47.05L78.01 220.8L174.1 278c2.6-5.6 5.5-11 8.6-16.2l-90.13-53.7zM255.9 227.8c-10.7 0-21.3 3.6-31.8 11.1c-10.8 8.9-19.9 19-26.1 28.6c-14.9 23.5-24 54.4-24 81.5c0 26.6 8.4 47.2 24 61c14 12.4 33.8 19.3 57.9 19.3s43.9-6.9 58-19.3c15.5-13.8 24-34.4 24-61c0-27.1-9.1-58-24.1-81.5c-7.8-12.3-16.6-21.9-26-28.6c-10.5-6.2-21.5-10.9-31.9-11.1M19.08 238.5v23.4l64.42 51.2l76.6 10.6q1.5-9 3.9-18l-73-10.1zm473.72 0l-71.9 57.1l-73.1 10.2c1.7 5.9 3 11.9 4 18l76.6-10.7l64.4-51.2zM353.7 355.1c-.3 6.4-1 12.5-2.2 18.3l69 15.1l72.3 58.1v-23.5l-64.1-51.6c-25-5.5-50-10.9-75-16.4m-195.6.1l-74.92 16.3l-64.11 51.6v23.5l72.24-58.1l69.09-15c-1.1-6.4-2-12.8-2.3-18.3m44.4 6.6c5.6 0 10.1 4.5 10.1 10.1c0 5.5-4.5 10-10.1 10s-10.1-4.5-10.1-10c0-5.6 4.5-10.1 10.1-10.1m107.1 0c5.6 0 10.1 4.5 10.1 10.1c0 5.5-4.5 10-10.1 10s-10.1-4.5-10.1-10c0-5.6 4.5-10.1 10.1-10.1m-74.8 11.3c9.3 0 16.9 7.6 16.9 16.8c0 9.3-7.6 16.9-16.9 16.9c-9.4 0-16.9-7.6-16.9-16.9c0-9.2 7.5-16.8 16.9-16.8m42.5 0c9.4 0 16.9 7.6 16.9 16.8c0 9.3-7.5 16.9-16.9 16.9c-9.3 0-16.9-7.6-16.9-16.9c0-9.2 7.6-16.8 16.9-16.8m64.4 27.3c-3 5.4-6.6 10.5-10.7 15.1l51.1 27.1l27.5 51h20.9L395.6 429c-18-9.5-35.9-19.1-53.9-28.6m-171.5.1l-54 28.5l-34.82 64.7h20.82l27.5-51.1l51.2-27c-4.1-5-8-10.3-10.7-15.1m30.2 25.3c-4.4.1-9.5 2.3-14.9 7.7c-3.8 7.8-5.9 16.5-5.9 25.7c0 16.5 6.8 31.4 17.8 42.5v-4c0-20.8 7.7-39.3 19.6-50.8c0-10.8-6.7-21.2-16.5-21.1zm111.1 0c-9.8-.1-16.6 10.3-16.6 21.1c11.9 11.5 19.6 30 19.6 50.8v4c11-11.1 17.8-26 17.8-42.5c0-9.2-2.1-17.9-5.9-25.7c-5.4-5.4-10.5-7.6-14.9-7.7m-70.3 14.1c-1.6.1-3.4.9-5.3 2.8c-1.4 2.8-2.1 5.9-2.1 9.2c0 5.9 2.4 11.3 6.4 15.3c-.1-.5-.1-1-.1-1.5c0-7.4 2.8-14.1 7.1-18.2c-.9-3.9-2.7-7.5-6-7.6m29.7 0c-3.6 0-6 3.7-6 7.6c4.3 4.1 7.1 10.8 7.1 18.2c0 .5 0 1-.1 1.5c4-4 6.4-9.4 6.4-15.3c0-3.3-.7-6.4-2.1-9.2c-1.6-1.3-3.5-2.7-5.3-2.8" },
+  oeil: { nom:"Œil", d:"M18 18v15.797L179.434 215.41l9.484-16.424L28.04 18zm77.705 0l96.95 174.512l10.493-18.176L116.295 18zm91.154 0c4.326 19.018 15.27 67.152 28.36 125.326c.557 2.482 1.074 4.807 1.63 7.278l13.275-22.993A55645 55645 0 0 0 205.32 18zM247 18v80.383l9-15.588l7.795 13.5L265 98.383V18zm59.78 0l-24.51 110.297l13.314 23.058L325.22 18zm88.925 0l-86.853 156.336l10.494 18.176L416.296 18h-20.59zm88.254 0L323.083 198.986l9.482 16.424L494 33.797V18zM18 98.25v22.5l150.79 113.094l9.067-15.7zm476 0L334.145 218.143l9.064 15.7L494 120.75zm-238 20.547l-74.656 129.308c20.297-9.102 46.254-14.35 74.656-14.35s54.36 5.248 74.656 14.35zm-238 70.34v19.226l136.05 51.018l9.122-15.804L18 189.136zm476 0l-145.172 54.44l9.123 15.804L494 208.364v-19.226zM18 249.18v18.14l122.615 15.326l9.77-16.92zm476 0l-132.383 16.547l9.768 16.92L494 267.32zm-238 2.576c-14.737 0-26.49 11.75-26.49 26.488c0 8.536 3.948 16.065 10.13 20.895a28.1 28.1 0 0 1-1.384-8.603a28.09 28.09 0 0 1 28.09-28.09a28.1 28.1 0 0 1 13.02 3.223c-4.446-8.315-13.194-13.914-23.366-13.914zm-38.18 3.736c-12.656 2.568-23.93 6.328-33.082 10.904c-17.63 8.815-26.21 19.758-26.21 29.594s8.58 20.777 26.21 29.592s43.077 14.643 71.262 14.643s53.632-5.828 71.262-14.643s26.21-19.755 26.21-29.592s-8.58-20.78-26.21-29.594c-9.153-4.576-20.426-8.336-33.082-10.904a44.1 44.1 0 0 1 6.31 22.752c0 24.465-20.025 44.49-44.49 44.49s-44.49-20.025-44.49-44.49c0-8.3 2.31-16.083 6.31-22.752m-83.867 38.694L18 308.68v18.14l104.666-13.082zm244.094 0l11.287 19.552L494 326.82v-18.14zm-233.758 18.1l-57.112 98.92h337.644l-57.11-98.92c-5.763 12.078-17.677 22.035-32.4 29.398c-20.907 10.452-48.695 16.54-79.312 16.54s-58.405-6.088-79.31-16.54c-14.725-7.363-26.64-17.32-32.4-29.4zm255.84 20.15l14.167 24.537L494 386.863v-19.226l-93.87-35.2zm-288.26.002L18 367.637v19.225l79.703-29.888l14.166-24.538zm-31.645 54.808L18 426.136v21.227l43.05-26.906l19.175-33.21zm351.55 0l19.174 33.21L494 447.364v-21.226l-62.225-38.89zm-350.82 41.96L18 484.29V494h16.238l74.05-64.795H80.956zm42.158 0L67.573 494h23.71l55.537-64.795h-23.707zm41.832 0L127.92 494h20.732l37.026-64.795h-20.733zm42.752 0c-8.665 28.96-15.66 51.885-19.61 64.794h18.82a10720 10720 0 0 0 19.573-64.795h-18.783zm39.303 0V494h18v-64.795h-18zm39.984 0L305.496 494h18.723l-18.515-64.795h-18.72zm39.338 0L363.348 494h20.732l-37.025-64.795h-20.733zm38.856 0L420.718 494h23.708l-55.54-64.795H365.18zm38.533 0L477.763 494H494v-9.71l-62.955-55.085z" },
+  flamme: { nom:"Flamme", d:"M256 16c-52.5 252.632-210 277.845 0 454.688C466 293.845 308.5 268.63 256 16M124.75 167.407C98.5 243.197 46 294.117 46 369.907S151 496 229.75 496c-157.5-126.317-105-202.278-105-328.593m262.5 0c0 126.317 52.5 202.278-105 328.593C361 496 466 445.696 466 369.907c0-75.79-52.5-126.71-78.75-202.5" },
+  lune: { nom:"Lune", d:"M255.938 19.938C124.514 19.938 17.78 126.67 17.78 258.094c0 131.422 106.735 238.156 238.157 238.156s238.157-106.734 238.157-238.156S387.36 19.938 255.938 19.938m0 18.687c121.322 0 219.468 98.147 219.468 219.47c0 26.08-4.548 51.085-12.875 74.28c-20.99 8.188-43.686 12.75-67.624 12.75c-22.242 0-43.584-3.855-63.406-10.938l12.094 44.594l-71.75-12.467l18.844 51.562c-57.855 7.1-108.19-15.432-130.47-49.28l81.313 1.78l-23.56-48.438l72.436-8.062l.688.063c-16.83-11.135-31.777-24.876-44.22-40.688c30.674-18.014 66.44-28.814 102.782-22.844c-43.234-49.45-95.713-64.09-139.437-57.437a188 188 0 0 1-3.345-35.314c0-45.286 16.2-86.562 42.938-118.937c2.04-.057 4.072-.095 6.125-.095zM139.188 180.78c.638-.006 1.268-.013 1.906 0c19.467.437 38.24 10.748 48.687 28.845c15.923 27.577 6.48 62.83-21.093 78.75c-27.572 15.92-62.828 6.483-78.75-21.094c-15.92-27.576-6.478-62.86 21.094-78.78a57.43 57.43 0 0 1 28.157-7.72zm-.063 21.064c-20.26 0-36.906 16.643-36.906 36.906s16.644 36.875 36.905 36.875c20.26 0 36.875-16.612 36.875-36.875s-16.614-36.906-36.875-36.906zm0 18.687c10.16 0 18.188 8.058 18.188 18.22s-8.028 18.188-18.188 18.188s-18.22-8.026-18.22-18.188s8.06-18.22 18.22-18.22" },
+  epees: { nom:"Épées", d:"M19.75 14.438c59.538 112.29 142.51 202.35 232.28 292.718l3.626 3.75l.063-.062c21.827 21.93 44.04 43.923 66.405 66.25c-18.856 14.813-38.974 28.2-59.938 40.312l28.532 28.53l68.717-68.717c42.337 27.636 76.286 63.646 104.094 105.81l28.064-28.06c-42.47-27.493-79.74-60.206-106.03-103.876l68.936-68.938l-28.53-28.53c-11.115 21.853-24.413 42.015-39.47 60.593c-43.852-43.8-86.462-85.842-130.125-125.47c-.224-.203-.432-.422-.656-.625C183.624 122.75 108.515 63.91 19.75 14.437zm471.875 0c-83.038 46.28-154.122 100.78-221.97 161.156l22.814 21.562l56.81-56.812l13.22 13.187l-56.438 56.44l24.594 23.186c61.802-66.92 117.6-136.92 160.97-218.72zm-329.53 125.906l200.56 200.53a403 403 0 0 1-13.405 13.032L148.875 153.53zm-76.69 113.28l-28.5 28.532l68.907 68.906c-26.29 43.673-63.53 76.414-106 103.907l28.063 28.06c27.807-42.164 61.758-78.174 104.094-105.81l68.718 68.717l28.53-28.53c-20.962-12.113-41.08-25.5-59.937-40.313c17.865-17.83 35.61-35.433 53.157-52.97l-24.843-25.655l-55.47 55.467c-4.565-4.238-9.014-8.62-13.374-13.062l55.844-55.844l-24.53-25.374c-18.28 17.856-36.602 36.06-55.158 54.594c-15.068-18.587-28.38-38.758-39.5-60.625z" },
+  bouclier: { nom:"Bouclier", d:"M48.906 19.656v10.782c0 103.173 10.53 206.07 41.313 289.53c30.78 83.463 82.763 148.094 164.53 170.563l2.188.626l2.25-.5c89.686-19.12 142.322-84.028 171.187-168.344S465.78 133.657 465.78 30.438v-10.78l-10.655 1.53C323.26 39.954 191.452 40 59.595 21.188l-10.69-1.53zM67.75 41.03c63.242 8.536 126.495 12.792 189.75 12.782v184.532h174.78c-4.905 27.572-11.31 53.747-19.592 77.937c-27.348 79.884-73.757 137.33-155.157 155.564c-.008-.003-.02.003-.03 0v-233.5H86.53c-12.87-60.99-18.277-128.81-18.78-197.313z" },
+  couronne: { nom:"Couronne", d:"m408.256 119.46l-37.7 52.165l19.57 44.426l34.8-37.214l-16.67-59.375zm86.074 12.513L384.44 249.498L334.01 135.02l-75.162 132.947l-86.948-131.78l-33.334 114.122L17.922 132.83l39.3 127.6c1.945-.348 3.94-.54 5.98-.54c18.812 0 34.26 15.452 34.26 34.262c0 13.823-8.346 25.822-20.235 31.22l5.337 17.33c12.425 25.466 71.863 45.152 176.582 47.206c110.805 2.174 178.12-17.54 189.854-47.207h-.002l4.357-20.26c-16.836-2.114-30.02-16.612-30.02-33.986c0-18.81 15.45-34.262 34.263-34.262c3.513 0 6.91.54 10.11 1.54l26.622-123.762zm-391.77 2.04l1.22 56.337l25.56 24.89l9.592-32.842l-36.37-48.386zm150.585 2.91l-24.483 51.36l28.955 43.885l24.922-44.08l-29.395-51.166zm204.453 135.962c-8.712 0-15.575 6.862-15.575 15.572s6.863 15.574 15.575 15.574s15.572-6.863 15.572-15.573s-6.86-15.572-15.572-15.572zM63.2 278.58c-8.71 0-15.573 6.864-15.573 15.574s6.862 15.573 15.574 15.573s15.573-6.862 15.573-15.573s-6.86-15.574-15.572-15.574zm130.33 17.842c18.812 0 34.26 15.45 34.26 34.262c0 18.81-15.448 34.26-34.26 34.26c-18.813 0-34.262-15.45-34.262-34.26s15.45-34.262 34.26-34.262zm131.234 0c18.812 0 34.26 15.45 34.26 34.262c0 18.81-15.448 34.26-34.26 34.26c-18.813 0-34.262-15.45-34.262-34.26s15.45-34.262 34.262-34.262m-131.235 18.69c-8.713 0-15.573 6.86-15.573 15.572c0 8.71 6.86 15.574 15.572 15.574c8.71 0 15.572-6.864 15.572-15.574s-6.86-15.573-15.573-15.573zm131.234 0c-8.712 0-15.573 6.86-15.573 15.572c0 8.71 6.862 15.574 15.574 15.574s15.574-6.864 15.574-15.574s-6.862-15.573-15.574-15.573z" },
+  trefle: { nom:"Trèfle", d:"M256 16c-24 0-72 24-72 48s48 24 72 96c24-72 72-72 72-96s-48-48-72-48M64 184c-24 0-48 48-48 72s24 72 48 72s24-48 96-72c-72-24-72-72-96-72m384 0c-24 0-24 48-96 72c72 24 72 72 96 72s48-48 48-72s-24-72-48-72m-189.906.03A72 72 0 0 0 184 256a72 72 0 0 0 144 0a72 72 0 0 0-69.906-71.97M256 352c-24 72-72 72-72 96s48 48 72 48s72-24 72-48s-48-24-72-96" },
+};
+const EMBLEMES = ["", ...Object.keys(ICONES)];
+const TRACES = Object.fromEntries(Object.entries(ICONES).map(([k, i]) => [k, new Path2D(i.d)]));
+const styleValide = (st, defaut) => ({
+  coul: Object.hasOwn(COULEURS, st?.coul) ? st.coul : defaut,
+  embleme: EMBLEMES.includes(st?.embleme) ? st.embleme : ""
+});
+
 class De {
-  constructor(canvas, teinte) {
-    this.canvas = canvas; this.ctx = canvas.getContext("2d"); this.teinte = teinte;
+  constructor(canvas, coul) {
+    this.canvas = canvas; this.ctx = canvas.getContext("2d"); this.style = { coul, embleme:"" };
     this.q = orientation(20); this.fin = null; this.image = 0;
     new ResizeObserver(() => this.dessiner()).observe(canvas);
   }
@@ -323,8 +370,9 @@ class De {
       ctx.setTransform(dpr,0,0,dpr,0,0);
       ctx.beginPath(); ctx.moveTo(...p[0]); ctx.lineTo(...p[1]); ctx.lineTo(...p[2]); ctx.closePath();
       const deg = ctx.createLinearGradient(...p[0], (p[1][0]+p[2][0])/2, (p[1][1]+p[2][1])/2);
-      deg.addColorStop(0, `hsl(${this.teinte} 70% ${clarte+14}%)`);
-      deg.addColorStop(1, `hsl(${this.teinte} 75% ${clarte}%)`);
+      const { t, s: sat, l } = COULEURS[this.style.coul];
+      deg.addColorStop(0, `hsl(${t} ${sat}% ${clarte+14+l}%)`);
+      deg.addColorStop(1, `hsl(${t} ${sat}% ${clarte+l}%)`);
       ctx.fillStyle = deg; ctx.fill();
       ctx.lineJoin = "round";
       ctx.lineWidth = 3.5; ctx.strokeStyle = "#8a5a14"; ctx.stroke();
@@ -333,19 +381,38 @@ class De {
       const c = projeter(qRot(this.q, f.c));
       const x = projeter(qRot(this.q, add(f.c, mul(f.r, .01))));
       const y = projeter(qRot(this.q, add(f.c, mul(f.u, -.01))));
-      ctx.setTransform((x[0]-c[0])*dpr, (x[1]-c[1])*dpr, (y[0]-c[0])*dpr, (y[1]-c[1])*dpr, c[0]*dpr, c[1]*dpr);
-      ctx.fillStyle = "#ffe3a0"; ctx.shadowColor = "#000"; ctx.shadowBlur = 4; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const encre = COULEURS[this.style.coul].chiffre;
+      const repere = [(x[0]-c[0])*dpr, (x[1]-c[1])*dpr, (y[0]-c[0])*dpr, (y[1]-c[1])*dpr, c[0]*dpr, c[1]*dpr];
+      if (this.style.embleme) this.mosaique(ctx, p, dpr, repere, encre);
+      ctx.setTransform(...repere);
+      ctx.fillStyle = encre || "#ffe3a0"; ctx.shadowColor = "#000"; ctx.shadowBlur = encre ? 0 : 4; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.font = "800 25px Cinzel, Georgia, serif";
       ctx.fillText(f.num, 0, 1);
       if (f.num === 6 || f.num === 9) ctx.fillRect(-7, 15, 14, 3);
       ctx.shadowBlur = 0;
     }
   }
+  // Motif répété en transparence : blanc sur les dés sombres, noir sur les dés clairs.
+  mosaique(ctx, p, dpr, repere, clair) {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.beginPath(); ctx.moveTo(...p[0]); ctx.lineTo(...p[1]); ctx.lineTo(...p[2]); ctx.closePath(); ctx.clip();
+    ctx.fillStyle = clair ? "#000" : "#fff"; ctx.globalAlpha = clair ? .22 : .2;
+    const pas = 22, taille = 17;
+    for (let rang = 0, y = -66; y < 36; rang++, y += pas) {
+      for (let x = -66 + (rang % 2) * pas/2; x < 60; x += pas) {
+        ctx.setTransform(...repere);
+        ctx.translate(x, y); ctx.scale(taille/512, taille/512);
+        ctx.fill(TRACES[this.style.embleme]);
+      }
+    }
+    ctx.restore();
+  }
   // Cercle runique et ombre sous le dé ; il tourne pendant le jet.
   cercle(ctx, taille) {
     const m = taille/2, angle = this.q[1]*1.5 + this.q[2];
     const halo = ctx.createRadialGradient(m, m, taille*.1, m, m, taille*.5);
-    halo.addColorStop(0, `hsl(${this.teinte} 90% 60% / .35)`); halo.addColorStop(1, "transparent");
+    halo.addColorStop(0, `hsl(${COULEURS[this.style.coul].t} 90% 60% / .35)`); halo.addColorStop(1, "transparent");
     ctx.fillStyle = halo; ctx.fillRect(0, 0, taille, taille);
     ctx.save(); ctx.translate(m, m);
     ctx.strokeStyle = "#d9a83f99"; ctx.fillStyle = "#e9c77acc"; ctx.lineWidth = 1.2;
@@ -363,10 +430,46 @@ let nom = "", mj = false, peer = null, hote = null, code = "";
 let delai = 0;              // attente maximale d'une connexion
 const clients = new Map();   // côté MJ : connexion -> nom du joueur
 let joueurs = [], historique = [];
-const deJoueur = new De($("de"), 222);
-const deDuMJ = new De($("deMJ"), 356);
-const deJoueur2 = new De($("de2"), 222);
-const deDuMJ2 = new De($("deMJ2"), 356);
+const deJoueur = new De($("de"), "saphir");
+const deDuMJ = new De($("deMJ"), "rubis");
+const deJoueur2 = new De($("de2"), "saphir");
+const deDuMJ2 = new De($("deMJ2"), "rubis");
+
+/* ---------- Apparence de mon dé ---------- */
+const mesStyles = { moi: styleValide(null, "saphir"), mj: styleValide(null, "rubis") };
+const mesDes = { moi: [deJoueur, deJoueur2], mj: [deDuMJ, deDuMJ2] };
+function habiller(des, style) { for (const d of des) { d.style = style; d.dessiner(); } }
+function creerChoix(zone, qui) {
+  const rangee = (titre, valeurs, cle, habille) => {
+    const div = document.createElement("div");
+    div.className = "choix"; div.setAttribute("role", "group"); div.setAttribute("aria-label", titre);
+    div.append(...valeurs.map(v => {
+      const b = Object.assign(document.createElement("button"), { type:"button" });
+      habille(b, v); b.dataset.cle = cle; b.dataset.valeur = v;
+      b.addEventListener("click", () => {
+        mesStyles[qui] = { ...mesStyles[qui], [cle]: v };
+        habiller(mesDes[qui], mesStyles[qui]); marquerChoix(); sauverPerso();
+      });
+      return b;
+    }));
+    return div;
+  };
+  zone.append(
+    rangee("Couleur du dé", Object.keys(COULEURS), "coul", (b, v) => {
+      const c = COULEURS[v];
+      b.style.background = `hsl(${c.t} ${c.s}% ${38 + c.l}%)`; b.title = c.nom; b.setAttribute("aria-label", c.nom);
+    }),
+    rangee("Motif du dé", EMBLEMES, "embleme", (b, v) => {
+      const nomIcone = v ? ICONES[v].nom : "Sans motif";
+      b.innerHTML = v ? `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="${ICONES[v].d}"/></svg>` : "✕";
+      b.title = nomIcone; b.setAttribute("aria-label", nomIcone);
+    }));
+}
+function marquerChoix() {
+  for (const [qui, id] of [["moi", "choixDe"], ["mj", "choixDeMJ"]])
+    for (const b of $(id).querySelectorAll("button"))
+      b.setAttribute("aria-pressed", mesStyles[qui][b.dataset.cle] === b.dataset.valeur);
+}
 
 function d20() {             // tirage équitable
   const t = new Uint32Array(1), limite = Math.floor(2**32/20)*20;
@@ -396,7 +499,8 @@ function detail(j) {
 function nettoyer(j, auteur) {
   return { nom: String(auteur ?? j?.nom ?? "?").slice(0,24), mj: auteur === undefined && !!j?.mj,
     de: entier(j?.de,1,20), de2: entier(j?.de2,1,20), mode: ["av","des"].includes(j?.mode) ? j.mode : "", stat: String(j?.stat ?? "").slice(0,30),
-    modStat: entier(j?.modStat), bonus: entier(j?.bonus), dd: entier(j?.dd,0,99) };
+    modStat: entier(j?.modStat), bonus: entier(j?.bonus), dd: entier(j?.dd,0,99),
+    style: styleValide(j?.style, j?.mj ? "rubis" : "saphir") };
 }
 
 function afficherResultat(zone, j) {
@@ -429,6 +533,7 @@ function bruitDe() { for (let t = 0, pas = .05; t < 1.9; t += pas, pas *= 1.13) 
 function ajouterHistorique(j) {
   historique.unshift(j); historique.length = Math.min(historique.length, 50);
   afficherListes();
+  sauverMJ();
 }
 function afficherListes() {
   $("historique").replaceChildren(...historique.map(j => {
@@ -447,6 +552,7 @@ function afficherListes() {
 // Fait rouler un dé, ou deux pour l'avantage / désavantage, puis grise celui qui est écarté.
 function rouler(premier, second, j, fin) {
   second.terminer(); premier.terminer();
+  habiller([premier, second], styleValide(j.style, "saphir"));
   premier.canvas.classList.remove("ecarte"); second.canvas.classList.remove("ecarte");
   second.canvas.hidden = !j.mode;
   if (j.mode) second.lancer(j.de2, () => {});
@@ -467,7 +573,7 @@ function lancer() {
   if ($("lancer").disabled) return;
   const comp = competenceChoisie();
   const stat = comp ? comp.nom : $("typeJet").value;
-  const j = { nom, mj, de: d20(), de2: d20(), mode: $("mode").value, stat,
+  const j = { nom, mj, style: mesStyles.moi, de: d20(), de2: d20(), mode: $("mode").value, stat,
     modStat: comp ? comp.valeur : stat ? entier($("stat-" + STATS.indexOf(stat)).value) : 0,
     bonus: entier($("ponctuel").value), dd: difficulte() };
   $("lancer").disabled = true;
@@ -479,7 +585,7 @@ function lancer() {
 function lancerMJ() {
   if ($("lancerMJ").disabled) return;
   const visible = $("montrer").checked;
-  const j = { nom: `${nom} (MJ)`, mj: true, de: d20(), de2: d20(), mode: $("modeMJ").value, stat: "", modStat: 0,
+  const j = { nom: `${nom} (MJ)`, mj: true, style: mesStyles.mj, de: d20(), de2: d20(), mode: $("modeMJ").value, stat: "", modStat: 0,
     bonus: entier($("bonusMJ").value), dd: difficulte(), secret: !visible };
   $("lancerMJ").disabled = true;
   $("resultatMJ").textContent = "…";
@@ -512,12 +618,12 @@ const message = t => { $("messageAccueil").textContent = t; $("messageApp").text
 
 function creerSalle(essai = 0) {
   const lettres = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  code = Array.from(crypto.getRandomValues(new Uint8Array(6)), x => lettres[x % lettres.length]).join("");
+  code = memoire.code || Array.from(crypto.getRandomValues(new Uint8Array(6)), x => lettres[x % lettres.length]).join("");
   message("Création de la salle…");
   peer = nouveauPeer(PREFIXE + code);
   clearTimeout(delai);
   delai = setTimeout(() => echec("Le serveur de mise en relation ne répond pas. Réessayez, ou changez de réseau."), 15000);
-  peer.on("open", () => { clearTimeout(delai); if ($("app").hidden) { ouvrirApp(); majJoueurs(); } message(""); });
+  peer.on("open", () => { clearTimeout(delai); if ($("app").hidden) { ouvrirApp(); majJoueurs(); sauverMJ(); } message(""); });
   peer.on("connection", c => {
     c.on("data", m => {
       if (m?.type === "bonjour" && !clients.has(c)) {
@@ -539,7 +645,13 @@ function creerSalle(essai = 0) {
   const salle = peer;
   salle.on("disconnected", () => setTimeout(() => { if (salle.disconnected && !salle.destroyed) salle.reconnect(); }, 2000));
   peer.on("error", e => {
-    if (e.type === "unavailable-id" && essai < 3 && $("app").hidden) { peer.destroy(); creerSalle(essai+1); }
+    if (e.type === "unavailable-id" && essai < 5 && $("app").hidden) {
+      // Juste après une fermeture, le code peut rester réservé quelques secondes.
+      peer.destroy();
+      if (essai >= 3) memoire.code = "";
+      const tentative = peer;
+      setTimeout(() => { if (peer === tentative) creerSalle(essai+1); }, 3000);
+    }
     else echec("Problème de connexion (" + e.type + ").");
   });
 }
@@ -594,7 +706,8 @@ function ouvrirApp() {
   $("copier").hidden = !code;
   $("difficulte").disabled = !!code && !mj;   // en salle, seul le MJ la règle
   deJoueur.dessiner(); deDuMJ.dessiner();
-  if (mj) { try { texteScene = localStorage.getItem(CLE_TEXTE) || ""; } catch {} }
+  restaurer();
+  afficherListes();
   afficherScene();
 }
 
@@ -735,6 +848,7 @@ async function importerFiche(fichier) {
       const affiche = (bonus > 0 ? "+" : "") + bonus;
       lignes.push(score ? `${st} ${v.valeur} → ${affiche}` : `${st} ${affiche}`);
     });
+    sauverPerso();
     const manquantes = STATS.filter((st, i) => !trouve[st]);
     bilan.textContent = !lignes.length
       ? "Aucune caractéristique reconnue (une fiche scannée en image ne peut pas être lue). Saisissez-les à la main."
@@ -752,7 +866,6 @@ $("fiche").addEventListener("change", () => {
 });
 
 /* ---------- La scène : texte et images du MJ (images gardées en mémoire uniquement) ---------- */
-const CLE_TEXTE = "lanceur-d20-scene";
 const MAX_IMAGES = 12;
 let texteScene = "", images = [], numeroImage = 0;
 
@@ -778,12 +891,12 @@ function afficherScene() {
         bouton(image.visible ? "Masquer" : "Montrer", () => {
           image.visible = !image.visible;
           aTousLesJoueurs(image.visible ? { type:"image", id:image.id, src:image.src } : { type:"retirer", id:image.id });
-          afficherScene();
+          sauverImages(); afficherScene();
         }),
         bouton("Supprimer", () => {
           images = images.filter(i => i !== image);
           aTousLesJoueurs({ type:"retirer", id:image.id });
-          afficherScene();
+          sauverImages(); afficherScene();
         }));
       figure.append(legende);
     }
@@ -808,6 +921,7 @@ async function ajouterImages(fichiers) {
     try {
       const image = { id: ++numeroImage, src: await reduire(fichier), visible: true };
       images.push(image);
+      sauverImages();
       aTousLesJoueurs({ type:"image", id:image.id, src:image.src });
       message("");
     } catch { message(`« ${fichier.name} » n'est pas une image lisible.`); }
@@ -825,8 +939,7 @@ function recevoirScene(m) {          // côté joueur
 let envoiTexte = 0;
 $("saisieScene").addEventListener("input", () => {
   texteScene = $("saisieScene").value;
-  // Le texte est aussi gardé dans le navigateur du MJ, pour la prochaine séance.
-  try { localStorage.setItem(CLE_TEXTE, texteScene); } catch {}
+  sauverMJ();
   clearTimeout(envoiTexte);
   envoiTexte = setTimeout(() => aTousLesJoueurs({ type:"texte", texte: texteScene }), 300);
 });
@@ -847,6 +960,69 @@ $("replier").addEventListener("click", () => {
   $("replier").textContent = replie ? "Déplier" : "Replier";
   $("replier").setAttribute("aria-expanded", !replie);
 });
+
+/* ---------- Sauvegarde dans le navigateur (IndexedDB), propre à chaque appareil ---------- */
+let base = null;
+function ouvrirBase() {
+  return base ??= new Promise((ok, ko) => {
+    const demande = indexedDB.open("lanceur-d20", 1);
+    demande.onupgradeneeded = () => demande.result.createObjectStore("donnees");
+    demande.onsuccess = () => ok(demande.result);
+    demande.onerror = () => ko(demande.error);
+  });
+}
+async function acceder(mode, action) {
+  try {
+    const db = await ouvrirBase();
+    return await new Promise((ok, ko) => {
+      const t = db.transaction("donnees", mode), demande = action(t.objectStore("donnees"));
+      t.oncomplete = () => ok(demande.result);
+      t.onerror = t.onabort = () => ko(t.error);
+    });
+  } catch (e) {          // navigation privée, stockage plein ou bloqué
+    console.warn(e);
+    if (mode === "readwrite") message("La sauvegarde dans ce navigateur ne fonctionne pas.");
+  }
+}
+const lire = cle => acceder("readonly", d => d.get(cle));
+const ecrire = (cle, valeur) => acceder("readwrite", d => d.put(valeur, cle));
+const clePerso = () => "perso:" + nom.toLowerCase();
+
+let memoire = {};        // ce qui a été relu avant d'entrer dans la salle
+async function charger() {
+  memoire = { perso: await lire(clePerso()) };
+  if (mj) Object.assign(memoire, await lire("mj:etat"), { images: await lire("mj:images") });
+}
+function sauverPerso() {
+  if ($("app").hidden) return;
+  ecrire(clePerso(), { stats: Object.fromEntries(STATS.map((st, i) => [st, entier($("stat-" + i).value)])), comp: competences, styles: mesStyles });
+}
+function sauverMJ() {
+  if (!mj || $("app").hidden) return;
+  ecrire("mj:etat", { code: code || memoire.code || "", texte: texteScene, historique, difficulte: difficulte() });
+}
+function sauverImages() { if (mj) ecrire("mj:images", images); }
+
+// Remet en place la fiche du personnage et, pour le MJ, la campagne.
+function restaurer() {
+  mesStyles.moi = styleValide(memoire.perso?.styles?.moi, "saphir");
+  mesStyles.mj = styleValide(memoire.perso?.styles?.mj, "rubis");
+  habiller(mesDes.moi, mesStyles.moi); habiller(mesDes.mj, mesStyles.mj);
+  marquerChoix();
+  STATS.forEach((st, i) => $("stat-" + i).value = entier(memoire.perso?.stats?.[st]));
+  competences = memoire.perso?.comp || [];
+  remplirTypes();
+  $("mode").value = "";
+  $("bilanFiche").textContent = memoire.perso ? "Fiche retrouvée sur cet appareil." : "PDF ou Word (.docx). La fiche reste sur votre appareil.";
+  if (mj) {
+    texteScene = memoire.texte || "";
+    images = memoire.images || [];
+    numeroImage = Math.max(0, ...images.map(i => i.id));
+    historique = memoire.historique || [];
+    if (memoire.difficulte !== undefined) $("difficulte").value = memoire.difficulte || "";
+  }
+  ecrire("dernier", { nom, mj, code: mj ? "" : code });
+}
 
 /* ---------- Interface ---------- */
 STATS.forEach((s, i) => {
@@ -872,23 +1048,48 @@ function lireProfil() {
   if (!nom) { message("Indiquez un nom de personnage."); $("nom").focus(); }
   return !!nom;
 }
-$("accueil").addEventListener("submit", e => {
+$("accueil").addEventListener("submit", async e => {
   e.preventDefault();
   if (!lireProfil()) return;
   if (!window.Peer) return message("Le module réseau n'a pas pu se charger. Le mode solo reste disponible.");
   code = $("code").value.trim().toUpperCase();
   if (!mj && !code) return message("Indiquez le code donné par le MJ.");
   $("entrer").disabled = true;
+  await charger();
   mj ? creerSalle() : rejoindre();
 });
-$("solo").addEventListener("click", () => {
+$("solo").addEventListener("click", async () => {
   if (!lireProfil()) return;
+  await charger();
   peer?.destroy(); peer = null; hote = null; code = ""; joueurs = [nom]; message("");
   ouvrirApp(); afficherListes();
 });
 $("son").addEventListener("click", () => { muet = !muet; $("son").textContent = muet ? "🔇 Muet" : "🔊 Son"; });
 document.fonts?.load("800 25px Cinzel").then(() => { deJoueur.dessiner(); deDuMJ.dessiner(); });
-$("difficulte").addEventListener("input", () => { if (mj) aTousLesJoueurs({ type:"dd", dd: difficulte() }); });
+$("difficulte").addEventListener("input", () => { if (mj) aTousLesJoueurs({ type:"dd", dd: difficulte() }); sauverMJ(); });
+$("stats").addEventListener("input", sauverPerso);
+// Préremplit l'accueil avec la dernière visite (le lien d'invitation reste prioritaire).
+lire("dernier").then(d => {
+  if (!d || $("nom").value) return;
+  $("nom").value = d.nom; $("estMJ").checked = d.mj;
+  if (!$("code").value) $("code").value = d.code || "";
+  majAccueil();
+});
+let attenteEffacer = 0;
+$("effacer").addEventListener("click", async () => {
+  if (!attenteEffacer) {
+    $("effacer").textContent = "Tout effacer (fiches, textes, images) ?";
+    attenteEffacer = setTimeout(() => { attenteEffacer = 0; $("effacer").textContent = "Effacer les données enregistrées"; }, 4000);
+    return;
+  }
+  clearTimeout(attenteEffacer); attenteEffacer = 0;
+  await acceder("readwrite", d => d.clear());
+  $("accueil").reset(); majAccueil(); memoire = {};
+  $("effacer").textContent = "Effacer les données enregistrées";
+  message("Données effacées.");
+});
+creerChoix($("choixDe"), "moi");
+creerChoix($("choixDeMJ"), "mj");
 $("lancer").addEventListener("click", lancer);
 $("de").addEventListener("click", lancer);
 $("de2").addEventListener("click", lancer);
