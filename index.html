@@ -47,6 +47,14 @@
   #stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px; }
   .stat { display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px 10px; font:600 .72rem var(--titre); text-transform:uppercase;
     background:#f1e2bb; border:2px solid #8a6a38; border-radius:8px 8px 40% 40%; box-shadow:0 3px 6px #0004; }
+  .total-stat { font:600 .68rem var(--texte); text-transform:none; min-height:1em; text-align:center; }
+  .total-stat.plus { color:#1c6b2a; } .total-stat.moins { color:#a10f0f; }
+  .objet { margin-bottom:10px; padding:8px 10px; background:#f1e2bb; border:1px solid #8a6a38; border-left:6px solid #b8893a; border-radius:4px; }
+  .objet.range { opacity:.6; border-left-color:#8a6a38; }
+  .objet .porte { display:flex; gap:6px; align-items:center; margin:4px 0; font-size:.9rem; }
+  .mods { display:grid; grid-template-columns:repeat(6, 1fr); gap:4px; }
+  .mods label { display:flex; flex-direction:column; align-items:center; font:600 .62rem var(--titre); }
+  .mods input { width:100%; min-width:0; padding:3px 2px; text-align:center; font:600 .9rem var(--texte); }
   .stat input { width:64px; text-align:center; font:800 1.25rem var(--titre); }
   .aide { display:block; text-align:center; font-style:italic; color:var(--encre-douce); }
   #zoneDe, #panneauMJ { text-align:center; color:#f3e3bb; background:radial-gradient(ellipse at 50% 35%, #2c4a36, #132419 60%, #0a120d); }
@@ -86,6 +94,18 @@
   .des canvas { flex:0 1 390px; min-width:0; margin:0; transition:opacity .3s, filter .3s; }
   #panneauMJ .des canvas { flex-basis:230px; }
   .des canvas.ecarte { opacity:.35; filter:grayscale(.85); }
+  #murmuresMJ, #boiteMurmures { margin:6px 0 16px; }
+  #boiteMurmures .ligne { margin-top:12px; }
+  #boiteMurmures .ligne input[type=text] { flex:1; min-width:0; }
+  li .repondre { margin-left:8px; font-size:.7rem; padding:2px 8px; }
+  #murmuresMJ.nouveau { animation:triomphe 1.4s ease-out; }
+  #murmuresMJ .ligne input[type=text] { flex:1; min-width:0; }
+  #journalMurmures { margin-top:10px; max-height:160px; overflow:auto; font-size:.95rem; }
+  #boiteMurmures { background:radial-gradient(ellipse at 50% 35%, #571b1b, #26090a 65%, #120405); color:#f3e3bb; }
+  #boiteMurmures h2 { color:var(--or-clair); } #boiteMurmures h2::after { color:var(--or); }
+  #listeMurmures li { font-style:italic; font-size:1.15rem; border-bottom-color:#b8893a66; white-space:pre-wrap; }
+  #listeMurmures li small { display:block; opacity:.6; font-size:.75rem; font-style:normal; }
+  #boiteMurmures.nouveau { animation:triomphe 1.4s ease-out; }
   #scene { margin:6px 0 22px; }
   #scene textarea { display:block; width:100%; min-height:90px; resize:vertical; font:500 1.05rem/1.45 var(--texte); color:var(--encre); background:#f4e7c3; border:1px solid #8a6a38; border-radius:4px; padding:8px 10px; }
   #texteScene { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; max-height:260px; overflow:auto; }
@@ -171,6 +191,23 @@
     </header>
     <p class="message" id="messageApp" role="status"></p>
 
+    <section class="carte" id="murmuresMJ" hidden>
+      <h2>Murmurer à un joueur</h2>
+      <div class="ligne">
+        <select id="destinataire" aria-label="Destinataire"></select>
+        <input type="text" id="texteMurmure" maxlength="500" placeholder="Seul le destinataire verra ce message…" aria-label="Message secret">
+        <button type="button" class="principal" id="envoyerMurmure">Murmurer</button>
+      </div>
+      <ul id="journalMurmures" aria-label="Murmures envoyés"></ul>
+    </section>
+    <section class="carte" id="boiteMurmures" hidden>
+      <h2>Le Maître vous murmure…</h2>
+      <ul id="listeMurmures" aria-live="polite"></ul>
+      <div class="ligne">
+        <input type="text" id="texteReponse" maxlength="500" placeholder="Répondre au Maître (en secret)…" aria-label="Votre réponse secrète">
+        <button type="button" class="principal" id="envoyerReponse">Répondre</button>
+      </div>
+    </section>
     <section class="carte" id="scene" hidden>
       <h2>La scène</h2>
       <button type="button" id="replier" aria-expanded="true">Replier</button>
@@ -253,7 +290,10 @@
         <small class="aide" id="infoOr" role="status"></small>
         <textarea data-champ="bourse" rows="2" aria-label="Détail de la bourse" placeholder="Détail, dettes…"></textarea>
         <h3>Équipement</h3><textarea data-champ="equipement" rows="3" aria-label="Équipement"></textarea>
-        <h3>Objets magiques</h3><textarea data-champ="magiques" rows="3" aria-label="Objets magiques"></textarea>
+        <h3>Objets magiques</h3>
+        <small class="aide">Cochez « porté » : les bonus et malus s'ajoutent à vos caractéristiques.</small>
+        <div id="listeObjets"></div>
+        <button type="button" class="ajouter" id="ajoutObjet">+ Ajouter</button>
         <h3>Consommables</h3><div data-liste="consommables"></div>
         <button type="button" class="ajouter" data-ajout="consommables">+ Ajouter</button>
         <h3>Trouvailles d'histoire</h3><textarea data-champ="trouvailles" rows="2" aria-label="Trouvailles d'histoire"></textarea>
@@ -633,7 +673,7 @@ function lancer() {
   const arme = $("typeJet").value.startsWith("a:") ? attaques()[$("typeJet").value.slice(2)] : null;
   const stat = comp ? comp.nom : arme ? arme.nom : $("typeJet").value;
   const j = { nom, mj, style: mesStyles.moi, de: d20(), de2: d20(), mode: $("mode").value, stat,
-    modStat: comp ? comp.valeur : stat ? entier($("stat-" + STATS.indexOf(arme ? arme.stat : stat)).value) : 0,
+    modStat: comp ? comp.valeur : stat ? statTotale(arme ? arme.stat : stat) : 0,
     bonus: entier($("ponctuel").value), dd: difficulte() };
   $("lancer").disabled = true;
   setTimeout(() => $("lancer").disabled = false, 2300);
@@ -664,8 +704,66 @@ function diffuser(j) {
   if (mj) aTousLesJoueurs({ type:"jet", jet:j });
   else envoyer(hote, { type:"jet", jet:j });
 }
+// Murmures : le MJ écrit à un joueur précis (ou à tous) ; les autres joueurs ne reçoivent rien.
+function majDestinataires() {
+  const choisi = $("destinataire").value;
+  $("destinataire").replaceChildren(new Option("Tous les joueurs", ""),
+    ...[...clients.values()].map((n, i) => new Option(n, String(i))));
+  if ([...$("destinataire").options].some(o => o.value === choisi)) $("destinataire").value = choisi;
+}
+function ligneMurmure(liste, texte, qui, repondre) {
+  const li = document.createElement("li");
+  const heure = new Date().toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit" });
+  const t = document.createElement("span"); t.textContent = texte;
+  const pt = document.createElement("small"); pt.textContent = `${qui ? qui + " · " : ""}${heure}`;
+  if (repondre) pt.append(bouton("Répondre", "Répondre à ce joueur", repondre)), pt.lastElementChild.className = "repondre";
+  li.append(t, pt); liste.prepend(li);
+  while (liste.children.length > 30) liste.lastElementChild.remove();
+}
+function recevoirReponse(c, texte) {      // côté MJ
+  const index = [...clients.keys()].indexOf(c);
+  ligneMurmure($("journalMurmures"), String(texte ?? "").slice(0, 500), "← " + clients.get(c),
+    () => { $("destinataire").value = String(index); $("texteMurmure").focus(); });
+  const zone = $("murmuresMJ");
+  zone.classList.remove("nouveau"); void zone.offsetWidth; zone.classList.add("nouveau");
+  [330, 392, 440].forEach((f, i) => note(f, i*.12, .4, "sine", .1));
+}
+function repondreAuMJ() {                  // côté joueur
+  const texte = $("texteReponse").value.trim().slice(0, 500);
+  if (!texte || !hote?.open) return;
+  envoyer(hote, { type:"reponse", texte });
+  ligneMurmure($("listeMurmures"), texte, "Vous");
+  $("texteReponse").value = "";
+}
+$("envoyerReponse").addEventListener("click", repondreAuMJ);
+$("texteReponse").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); repondreAuMJ(); } });
+function murmurer() {
+  const texte = $("texteMurmure").value.trim().slice(0, 500);
+  if (!texte) return;
+  const conns = [...clients.keys()], dest = $("destinataire").value;
+  if (!conns.length) return message("Aucun joueur connecté.");
+  if (dest === "") aTousLesJoueurs({ type:"murmure", texte });
+  else {
+    const c = conns[Number(dest)];
+    if (!c) return;
+    envoyer(c, { type:"murmure", texte });
+  }
+  ligneMurmure($("journalMurmures"), texte, "→ " + ($("destinataire").selectedOptions[0]?.textContent || "?"));
+  $("texteMurmure").value = ""; message("");
+}
+$("envoyerMurmure").addEventListener("click", murmurer);
+$("texteMurmure").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); murmurer(); } });
+function recevoirMurmure(texte) {
+  $("boiteMurmures").hidden = false;
+  ligneMurmure($("listeMurmures"), String(texte ?? "").slice(0, 500), "");
+  const boite = $("boiteMurmures");
+  boite.classList.remove("nouveau"); void boite.offsetWidth; boite.classList.add("nouveau");
+  [392, 330, 262].forEach((f, i) => note(f, i*.16, .5, "sine", .1));
+  boite.scrollIntoView({ block:"nearest", behavior:"smooth" });
+}
 function majJoueurs() {
   joueurs = [`${nom} (MJ)`, ...clients.values()];
+  majDestinataires();
   afficherListes();
   aTousLesJoueurs({ type:"joueurs", liste: joueurs });
 }
@@ -692,6 +790,8 @@ function creerSalle(essai = 0) {
         envoyer(c, { type:"texte", texte: texteScene });
         for (const i of images) if (i.visible) envoyer(c, { type:"image", id:i.id, src:i.src });
         majJoueurs();
+      } else if (m?.type === "reponse" && clients.has(c)) {
+        recevoirReponse(c, m.texte);
       } else if (m?.type === "jet" && clients.has(c)) {
         const j = nettoyer(m.jet, clients.get(c));
         aTousLesJoueurs({ type:"jet", jet:j }, c);
@@ -735,6 +835,7 @@ function rejoindre() {
         afficherListes();
       } else if (["texte","image","retirer"].includes(m?.type)) recevoirScene(m);
       else if (m?.type === "dd") $("difficulte").value = entier(m.dd,0,99) || "";
+      else if (m?.type === "murmure") recevoirMurmure(m.texte);
       else if (m?.type === "jet") jouer(nettoyer(m.jet));
     });
     const connexion = hote;
@@ -761,6 +862,8 @@ function ouvrirApp() {
   $("moi").textContent = nom + (mj ? " — MJ" : "");
   $("panneauMJ").hidden = !mj;
   $("perso").hidden = mj;
+  $("murmuresMJ").hidden = !(mj && code);
+  $("boiteMurmures").hidden = true; $("listeMurmures").replaceChildren(); $("journalMurmures").replaceChildren();
   $("grille").classList.toggle("mj", mj);
   $("infoSalle").textContent = code ? `Salle : ${code} ` : "Mode solo ";
   $("copier").hidden = !code;
@@ -1041,7 +1144,7 @@ $("replier").addEventListener("click", () => {
 });
 
 /* ---------- La fiche : blessures, capacités, inventaire... ---------- */
-const TEXTES = ["defense","talents","bourse","equipement","magiques","trouvailles","lien","notes"];
+const TEXTES = ["defense","talents","bourse","equipement","trouvailles","lien","notes"];
 // Cherche le total dans un texte de bourse : « Nouveau total : 57 » en priorité, sinon le premier nombre.
 function orDepuis(texte) {
   const t = String(texte ?? "").replace(/\s/g, " ");
@@ -1063,6 +1166,9 @@ function parseAttaques(texte) {
     return m ? { n: m[1], s: "", d: m[2] } : { n: l, s: "", d: "" };
   });
 }
+function parseMagiques(texte) {
+  return String(texte ?? "").split("\n").map(l => l.trim().replace(/^\d+\s*[.)]\s*/, "")).filter(Boolean).map(n => ({ n, on:true, m:{} }));
+}
 function normaliser(f) {
   const cases = (liste, n) => Array.isArray(liste) ? liste.slice(0, 20).map(Boolean) : Array(n).fill(false);
   const lignes = (liste, n) => Array.isArray(liste) ? liste.slice(0, 30).map(l => ({ t: String(l?.t ?? ""), c: !!l?.c }))
@@ -1072,6 +1178,9 @@ function normaliser(f) {
     atouts: (Array.isArray(f?.atouts) ? f.atouts : parseAtouts(f?.atouts)).slice(0, 40).map(a => ({ t: String(a?.t ?? "").slice(0, 80), d: String(a?.d ?? "").slice(0, 1000) })),
     attaques: (Array.isArray(f?.attaques) ? f.attaques : parseAttaques(f?.attaques)).slice(0, 20)
       .map(a => ({ n: String(a?.n ?? "").slice(0, 60), s: STATS.includes(a?.s) ? a.s : "", d: String(a?.d ?? "").slice(0, 300) })),
+    magiques: (Array.isArray(f?.magiques) ? f.magiques : parseMagiques(f?.magiques)).slice(0, 20).map(o => ({
+      n: String(o?.n ?? "").slice(0, 60), on: o?.on !== false,
+      m: Object.fromEntries(STATS.map(st => [st, entier(o?.m?.[st])])) })),
     blessures: cases(f?.blessures, 4), heroisme: cases(f?.heroisme, 3),
     capacites: lignes(f?.capacites, 1), consommables: lignes(f?.consommables, 3) };
 }
@@ -1126,8 +1235,49 @@ function afficherAtouts() {
     return bloc;
   }));
 }
-const bonusStat = st => { const v = entier($("stat-" + STATS.indexOf(st)).value); return (v >= 0 ? "+" : "−") + Math.abs(v); };
+// Total d'une caractéristique = valeur saisie + bonus des objets magiques portés.
+const bonusObjets = st => fiche.magiques.reduce((t, o) => t + (o.on ? entier(o.m[st]) : 0), 0);
+const statTotale = st => entier($("stat-" + STATS.indexOf(st)).value) + bonusObjets(st);
+const signeNb = v => (v >= 0 ? "+" : "−") + Math.abs(v);
+const bonusStat = st => signeNb(statTotale(st));
+function majTotaux() {
+  STATS.forEach((st, i) => {
+    const zone = $("total-" + i), b = bonusObjets(st);
+    if (!zone) return;
+    zone.textContent = b ? `${signeNb(statTotale(st))} (objets ${signeNb(b)})` : "";
+    zone.className = "total-stat " + (b > 0 ? "plus" : b < 0 ? "moins" : "");
+  });
+}
+function afficherMagiques() {
+  $("listeObjets").replaceChildren(...fiche.magiques.map((o, i) => {
+    const bloc = document.createElement("div"); bloc.className = "objet" + (o.on ? "" : " range");
+    const change = () => { majTotaux(); afficherAttaques(); sauverPerso(); };
+    const porte = Object.assign(document.createElement("input"), { type:"checkbox", checked: o.on });
+    porte.setAttribute("aria-label", "Porté");
+    porte.addEventListener("change", () => { o.on = porte.checked; bloc.classList.toggle("range", !o.on); change(); });
+    const nom = champTexte(o.n, "Nom de l'objet", 60, v => { o.n = v; sauverPerso(); }, "titre");
+    nom.placeholder = "Nom de l'objet";
+    const tete = document.createElement("div"); tete.className = "tete";
+    const etiq = document.createElement("label"); etiq.className = "porte"; etiq.append(porte, " Porté");
+    tete.append(nom, bouton("✕", "Supprimer l'objet", () => { fiche.magiques.splice(i, 1); afficherMagiques(); change(); }));
+    const mods = document.createElement("div"); mods.className = "mods";
+    for (const st of STATS) {
+      const l = document.createElement("label"); l.textContent = st.slice(0, 3).toUpperCase();
+      const c = Object.assign(document.createElement("input"), { type:"number", min:-99, max:99, step:1, value: o.m[st] || "", placeholder:"0" });
+      c.setAttribute("aria-label", `${st} (bonus ou malus)`);
+      c.addEventListener("input", () => { o.m[st] = entier(c.value); change(); });
+      l.append(c); mods.append(l);
+    }
+    bloc.append(tete, etiq, mods);
+    return bloc;
+  }));
+}
+$("ajoutObjet").addEventListener("click", () => {
+  if (fiche.magiques.length < 20) fiche.magiques.push({ n:"", on:true, m:Object.fromEntries(STATS.map(st => [st, 0])) });
+  afficherMagiques(); $("listeObjets").lastElementChild?.querySelector("input.titre")?.focus(); sauverPerso();
+});
 function afficherAttaques() {
+  majTotaux();
   const zone = $("listeAttaques");
   zone.replaceChildren(...fiche.attaques.map((a, i) => {
     const bloc = document.createElement("div"); bloc.className = "attaque";
@@ -1155,7 +1305,7 @@ function afficherAttaques() {
 $("ajoutAtout").addEventListener("click", () => { if (fiche.atouts.length < 40) fiche.atouts.push({ t:"", d:"" }); afficherAtouts(); $("listeAtouts").lastElementChild?.querySelector("input")?.focus(); sauverPerso(); });
 $("ajoutAttaque").addEventListener("click", () => { if (fiche.attaques.length < 20) fiche.attaques.push({ n:"", s:"", d:"" }); afficherAttaques(); $("listeAttaques").lastElementChild?.querySelector("input")?.focus(); sauverPerso(); });
 function afficherFiche() {
-  afficherAtouts(); afficherAttaques();
+  afficherAtouts(); afficherMagiques(); afficherAttaques();
   for (const champ of $("perso").querySelectorAll("[data-champ]")) champ.value = fiche[champ.dataset.champ];
   $("or").value = fiche.or;
   $("perso").querySelectorAll("[data-cases]").forEach(afficherCases);
@@ -1318,7 +1468,8 @@ STATS.forEach((s, i) => {
   const l = document.createElement("label"); l.className = "stat"; l.textContent = s;
   const champ = document.createElement("input");
   Object.assign(champ, { type:"number", id:"stat-"+i, value:0, min:-99, max:99 });
-  l.append(champ); $("stats").append(l);
+  const total = Object.assign(document.createElement("span"), { id:"total-"+i });
+  l.append(champ, total); $("stats").append(l);
 });
 remplirTypes();
 $("typeJet").addEventListener("change", () => $("mode").value = modeParDefaut());
